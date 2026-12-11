@@ -1,0 +1,36 @@
+{
+  "name": "webscrapingapi-cli",
+  "version": "0.1.0",
+  "description": "Connect your AI agents to WebScrapingAPI: sign in, add the MCP server and install the skills.",
+  "license": "MIT",
+  "type": "module",
+  "bin": "bin/webscrapingapi-cli.js",
+  "files": [
+    "bin",
+    "src/*.js",
+    "!src/*.test.js",
+    "skills",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://www.webscrapingapi.com",
+  "keywords": [
+    "webscrapingapi",
+    "mcp",
+    "ai-agents",
+    "skills",
+    "web-scraping"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webscrapingapi/cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/webscrapingapi/cli/issues"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.js"
+  }
+}
