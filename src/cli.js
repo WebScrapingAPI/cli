@@ -3,19 +3,19 @@ import { parseArgs } from "node:util"
 
 import { AGENTS, configureMcp, detectAgents } from "./agents.js"
 import { browserLogin, revokeToken } from "./auth.js"
-import { clearCredentials, readCredentials, saveCredentials } from "./credentials.js"
+import { DEFAULT_MCP_URL, clearCredentials, readCredentials, saveCredentials } from "./credentials.js"
 import { ENV_NAME, writeEnvKey } from "./env.js"
 import { installSkill } from "./skills.js"
 
-export const DEFAULT_MCP_URL = "https://mcp.webscrapingapi.com/mcp"
+export { DEFAULT_MCP_URL }
 
 const HELP = `webscrapingapi-cli: connect your AI agents to WebScrapingAPI
 
 Usage:
-  npx -y github:webscrapingapi/cli init --all --browser
+  npx -y webscrapingapi-cli init --all --browser
       Sign in, connect the WebScrapingAPI MCP server to every AI agent on this
       computer and add the webscrapingapi skill.
-  npx -y github:webscrapingapi/cli setup build --browser
+  npx -y webscrapingapi-cli setup build --browser
       Sign in and add the webscrapingapi-build skill for coding agents.
 
 Commands:
@@ -57,9 +57,14 @@ async function defaultConfirm(question) {
 	}
 }
 
-async function signIn(d, { mcpUrl, force }) {
+async function credentialsFor(d, mcpUrl) {
 	const stored = await d.readCredentials()
-	if(stored && stored.mcpUrl === mcpUrl && !force) {
+	return stored?.mcpUrl === mcpUrl ? stored : null
+}
+
+async function signIn(d, { mcpUrl, force }) {
+	const stored = force ? null : await credentialsFor(d, mcpUrl)
+	if(stored) {
 		d.log("Using your saved WebScrapingAPI sign-in.")
 		return stored
 	}
@@ -128,7 +133,7 @@ async function command(d, positionals, values) {
 		if(name === "init" || sub === "skill") await addSkill(d, agents, "webscrapingapi")
 		if(sub === "build") {
 			await addSkill(d, agents, "webscrapingapi-build")
-			d.log(`\nIn your project, run \`npx -y github:webscrapingapi/cli env\` to put ${ENV_NAME} in .env.`)
+			d.log(`\nIn your project, run \`npx -y webscrapingapi-cli env\` to put ${ENV_NAME} in .env.`)
 		}
 		if(name === "init" && agents.length) d.log("\nDone. Restart your agents, then try: \"Use WebScrapingAPI to search the web for …\"")
 		return 0
@@ -145,20 +150,20 @@ async function command(d, positionals, values) {
 		return 0
 	}
 	if(name === "status") {
-		const stored = await d.readCredentials()
-		d.log(stored ? `Signed in (${stored.mcpUrl}).${stored.apiKey ? " API key saved." : ""}` : "Not signed in. Run `npx -y github:webscrapingapi/cli login`.")
+		const stored = await credentialsFor(d, mcpUrl)
+		d.log(stored ? `Signed in (${stored.mcpUrl}).${stored.apiKey ? " API key saved." : ""}` : "Not signed in. Run `npx -y webscrapingapi-cli login`.")
 		const agents = await d.detectAgents()
 		d.log(`Agents found: ${agents.length ? agents.map((agent) => agent.name).join(", ") : "none"}`)
 		return 0
 	}
 	if(name === "env") {
-		const stored = await d.readCredentials()
-		if(!stored) throw new Error("Not signed in. Run `npx -y github:webscrapingapi/cli login` first.")
+		const stored = await credentialsFor(d, mcpUrl)
+		if(!stored) throw new Error("Not signed in. Run `npx -y webscrapingapi-cli login` first.")
 		if(!stored.apiKey) {
 			d.log(`Your account has no shared API key yet. Copy the key for your product from the dashboard (https://app.webscrapingapi.com) and set ${ENV_NAME} yourself.`)
 			return 1
 		}
-		const { file, gitignored } = await d.writeEnvKey({ apiKey: stored.apiKey })
+		const { file, gitignored } = await d.writeEnvKey({ apiKey: stored.apiKey, mcpUrl })
 		d.log(`Wrote ${ENV_NAME} to ${file}.`)
 		if(!gitignored) d.log("Warning: .env is not in .gitignore. Add it so the key is never committed.")
 		return 0

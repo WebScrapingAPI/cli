@@ -45,7 +45,9 @@ test("JSON-config agents get the server under their own key, keeping other serve
 	assert.deepEqual(gemini.mcpServers.webscrapingapi, { httpUrl: url, headers: { Authorization: `Bearer ${token}` }, timeout: 90000 })
 	const windsurf = JSON.parse(await readFile(path.join(dir, ".codeium/windsurf/mcp_config.json"), "utf8"))
 	assert.deepEqual(windsurf.mcpServers.webscrapingapi, { serverUrl: url, headers: { Authorization: `Bearer ${token}` } })
-	assert.equal((await stat(path.join(dir, ".cursor/mcp.json"))).mode & 0o077, 0, "token files are private")
+	if(process.platform !== "win32") {
+		assert.equal((await stat(path.join(dir, ".cursor/mcp.json"))).mode & 0o077, 0, "token files are private")
+	}
 })
 
 test("a config file we cannot parse is left untouched and reported", async () => {

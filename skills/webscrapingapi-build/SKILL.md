@@ -8,7 +8,7 @@ description: Write code that calls the WebScrapingAPI REST APIs (Scraper API, SE
 ## The API key
 
 - Read the key from the environment variable `WEBSCRAPINGAPI_API_KEY`. Never hardcode it, print it, log it or commit it.
-- If it isn't set, ask the user to run `npx -y github:webscrapingapi/cli env` in the project (it writes the key to `.env`) or to copy it from https://app.webscrapingapi.com. Make sure `.env` is in `.gitignore`.
+- If it isn't set, ask the user to run `npx -y webscrapingapi-cli env` in the project (it writes the key to `.env`) or to copy it from https://app.webscrapingapi.com. Make sure `.env` is in `.gitignore`.
 - Send it as the `api_key` parameter on every request. Build URLs with a URL/query builder so values are encoded; never concatenate user input into URLs.
 - Use the key the dashboard shows for the product you're calling. If the account has a single key for all products, the same key works everywhere.
 

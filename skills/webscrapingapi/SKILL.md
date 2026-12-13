@@ -28,7 +28,7 @@ WebScrapingAPI gives you live web search and readable page content through a hos
 
 The user needs to connect WebScrapingAPI once. Suggest the line for their client and let them run it:
 
-- Any supported agent on this computer (Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf): `npx -y github:webscrapingapi/cli init --all --browser`
+- Any supported agent on this computer (Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf): `npx -y webscrapingapi-cli init --all --browser`
 - Claude Code: `claude mcp add --transport http webscrapingapi https://mcp.webscrapingapi.com/mcp`, then `claude mcp login webscrapingapi`
 - Other MCP clients: add the server URL above; the client opens a browser to sign in to WebScrapingAPI on first use.
 
@@ -38,7 +38,7 @@ Signing in creates an account at https://app.webscrapingapi.com/register if the 
 
 - Never print, log or repeat a token or API key, and never ask the user to paste one into the chat.
 - Never put a token or API key in a URL.
-- If a tool returns `AUTHENTICATION_FAILED`, ask the user to sign in again (`claude mcp login webscrapingapi` or `npx -y github:webscrapingapi/cli init --all --browser`, which reconnects every agent). If it returns `ENTITLEMENT_DENIED` or `QUOTA_EXCEEDED`, tell the user their plan or balance doesn't cover the request and point them to https://app.webscrapingapi.com. On `RATE_LIMITED`, wait `retry_after_seconds` before retrying.
+- If a tool returns `AUTHENTICATION_FAILED`, ask the user to sign in again (`claude mcp login webscrapingapi` or `npx -y webscrapingapi-cli init --all --browser`, which reconnects every agent). If it returns `ENTITLEMENT_DENIED` or `QUOTA_EXCEEDED`, tell the user their plan or balance doesn't cover the request and point them to https://app.webscrapingapi.com. On `RATE_LIMITED`, wait `retry_after_seconds` before retrying.
 
 ## Building code instead?
 

@@ -121,6 +121,19 @@ test("callbacks with a wrong state are ignored; a wrong or missing issuer or a d
 	}
 })
 
+test("a local server can return a test key but cannot supply a production key", async () => {
+	const local = "sk-wsa-test-" + "c".repeat(48)
+	for(const key of [local, "sk-wsa-" + "d".repeat(48), [local]]) {
+		const { server, mcpUrl, origin } = await fakeServer({ tokenResponse: { access_token: accessToken, api_key: key } })
+		try {
+			const credentials = await browserLogin({ mcpUrl, openBrowser: approvingBrowser(origin).open, log: () => {} })
+			assert.deepEqual(credentials, { mcpToken: accessToken, apiKey: key === local ? local : null })
+		} finally {
+			server.close()
+		}
+	}
+})
+
 test("a token response without a WebScrapingAPI MCP token is rejected", async () => {
 	const { server, origin, mcpUrl } = await fakeServer({ tokenResponse: { access_token: "something-else", token_type: "Bearer" } })
 	try {

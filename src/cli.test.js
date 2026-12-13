@@ -63,7 +63,7 @@ test("setup build signs in and adds only the build skill", async () => {
 		["login", "https://mcp.webscrapingapi.com/mcp"],
 		["skill", "claude-code", "webscrapingapi-build"], ["skill", "cursor", "webscrapingapi-build"],
 	])
-	assert.match(d.output.join("\n"), /github:webscrapingapi\/cli env/u)
+	assert.match(d.output.join("\n"), /webscrapingapi-cli env/u)
 })
 
 test("--agent limits the agents and unknown agents are an error", async () => {
@@ -88,6 +88,21 @@ test("env writes the key when the account has a shared key, and explains otherwi
 	const legacy = deps({ stored: { mcpUrl: "https://mcp.webscrapingapi.com/mcp", mcpToken: token, apiKey: null } })
 	assert.equal(await run(["env"], { ...legacy, log: log(legacy) }), 1)
 	assert.match(legacy.output.join("\n"), /dashboard/u)
+})
+
+test("status and env only use the selected MCP server's sign-in, even with a legacy key", async () => {
+	const mcpUrl = "https://mcp.example.test/mcp"
+	for(const key of [apiKey, "sk-wsa-test-" + "3".repeat(48)]) {
+		const d = deps({ stored: { mcpUrl, mcpToken: token, apiKey: key } })
+		assert.equal(await run(["status"], { ...d, log: log(d) }), 0)
+		assert.match(d.output[0], /Not signed in/u)
+		assert.equal(await run(["env"], { ...d, log: log(d) }), 1)
+		assert.deepEqual(d.calls, [])
+		d.env.WEBSCRAPINGAPI_MCP_URL = mcpUrl
+		assert.equal(await run(["env"], { ...d, log: log(d) }), 0)
+		assert.equal(d.calls[0][0], "env")
+		assert(!d.output.join("\n").includes(key))
+	}
 })
 
 test("logout revokes and forgets the token; status never prints secrets", async () => {
