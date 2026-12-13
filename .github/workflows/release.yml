@@ -1,0 +1,50 @@
+name: Release CLI
+
+on:
+  pull_request:
+    branches: [production]
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true && github.ref == 'refs/heads/production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: cli-production
+      queue: max
+    environment: production
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm test
+      - name: Check production sign-in routes
+        run: node scripts/check-production.js
+      - name: Select version and test the release tarball
+        id: package
+        run: node scripts/prepare-release.js
+      - name: Publish to npm using trusted publishing
+        if: steps.package.outputs.publish == 'true'
+        env:
+          TARBALL: ${{ steps.package.outputs.tarball }}
+        run: npm publish "$TARBALL" --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/
+      - name: Tag the merged commit and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.package.outputs.version }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$(git rev-parse HEAD)" --title "$TAG" --generate-notes
+          fi
