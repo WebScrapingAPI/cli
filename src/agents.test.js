@@ -18,7 +18,7 @@ test("detects agents by their home directories, without PATH lookups when told n
 	await mkdir(path.join(dir, ".cursor"))
 	await mkdir(path.join(dir, ".gemini"))
 	await mkdir(path.join(dir, ".codex"))
-	const found = await detectAgents({ home: dir, platform: "linux", which: async () => false })
+	const found = await detectAgents({ home: dir, env: {}, platform: "linux", which: async () => false })
 	assert.deepEqual(found.map((agent) => agent.id), ["codex", "gemini-cli", "cursor"])
 	assert.deepEqual(AGENTS.map((agent) => agent.id), ["claude-code", "codex", "gemini-cli", "cursor", "vscode", "windsurf"])
 })
@@ -30,7 +30,7 @@ test("JSON-config agents get the server under their own key, keeping other serve
 	await mkdir(path.join(dir, ".config/Code/User"), { recursive: true })
 	await mkdir(path.join(dir, ".gemini"))
 	await mkdir(path.join(dir, ".codeium/windsurf"), { recursive: true })
-	const context = { home: dir, platform: "linux", which: async () => false }
+	const context = { home: dir, env: {}, platform: "linux", which: async () => false }
 	for(const id of ["cursor", "vscode", "gemini-cli", "windsurf"]) {
 		const result = await configureMcp(AGENTS.find((agent) => agent.id === id), { url, token }, context)
 		assert.equal(result.status, "configured", id)
@@ -55,7 +55,7 @@ test("a config file we cannot parse is left untouched and reported", async () =>
 	await mkdir(path.join(dir, ".cursor"))
 	const original = "{ // comment\n \"mcpServers\": {} }"
 	await writeFile(path.join(dir, ".cursor/mcp.json"), original)
-	const result = await configureMcp(AGENTS.find((agent) => agent.id === "cursor"), { url, token }, { home: dir, platform: "linux" })
+	const result = await configureMcp(AGENTS.find((agent) => agent.id === "cursor"), { url, token }, { home: dir, env: {}, platform: "linux" })
 	assert.equal(result.status, "skipped")
 	assert.match(result.message, /could not read/u)
 	assert.equal(await readFile(path.join(dir, ".cursor/mcp.json"), "utf8"), original)
@@ -89,7 +89,7 @@ test("Codex TOML keeps every other table and replaces only ours", async () => {
 	const dir = await home()
 	await mkdir(path.join(dir, ".codex"))
 	await writeFile(path.join(dir, ".codex/config.toml"), original)
-	const result = await configureMcp(AGENTS.find((agent) => agent.id === "codex"), { url, token }, { home: dir, platform: "linux" })
+	const result = await configureMcp(AGENTS.find((agent) => agent.id === "codex"), { url, token }, { home: dir, env: {}, platform: "linux" })
 	assert.equal(result.status, "configured")
 	const toml = await readFile(path.join(dir, ".codex/config.toml"), "utf8")
 	assert.match(toml, /\[mcp_servers\.webscrapingapi\]\nurl = "https:\/\/mcp\.example\.test\/mcp"\nhttp_headers = \{ Authorization = "Bearer wsa_mcp_f+" \}\ntool_timeout_sec = 90\n/u)
@@ -141,8 +141,8 @@ test("tokens and URLs that could break a config file are refused", async () => {
 	const dir = await home()
 	await mkdir(path.join(dir, ".codex"))
 	const codex = AGENTS.find((agent) => agent.id === "codex")
-	await assert.rejects(configureMcp(codex, { url, token: "bad\"token" }, { home: dir, platform: "linux" }), /Invalid MCP token/u)
-	await assert.rejects(configureMcp(codex, { url: "https://x\"y/mcp", token }, { home: dir, platform: "linux" }), /Invalid MCP URL/u)
+	await assert.rejects(configureMcp(codex, { url, token: "bad\"token" }, { home: dir, env: {}, platform: "linux" }), /Invalid MCP token/u)
+	await assert.rejects(configureMcp(codex, { url: "https://x\"y/mcp", token }, { home: dir, env: {}, platform: "linux" }), /Invalid MCP URL/u)
 })
 
 test("a symlinked config file is updated through the link, which stays a link", async () => {
@@ -152,7 +152,7 @@ test("a symlinked config file is updated through the link, which stays a link", 
 	const target = path.join(dir, "dotfiles", "mcp.json")
 	await writeFile(target, JSON.stringify({ mcpServers: { other: { url: "https://example.com/mcp" } } }))
 	await symlink(target, path.join(dir, ".cursor", "mcp.json"))
-	const result = await configureMcp(AGENTS.find((agent) => agent.id === "cursor"), { url, token }, { home: dir, platform: "linux" })
+	const result = await configureMcp(AGENTS.find((agent) => agent.id === "cursor"), { url, token }, { home: dir, env: {}, platform: "linux" })
 	assert.equal(result.status, "configured")
 	assert.equal((await lstat(path.join(dir, ".cursor", "mcp.json"))).isSymbolicLink(), true)
 	assert.deepEqual(Object.keys(JSON.parse(await readFile(target, "utf8")).mcpServers), ["other", "webscrapingapi"])
@@ -167,7 +167,7 @@ test("Codex configs that name our server in a form we don't rewrite are left alo
 		const dir = await home()
 		await mkdir(path.join(dir, ".codex"))
 		await writeFile(path.join(dir, ".codex/config.toml"), original)
-		const result = await configureMcp(AGENTS.find((agent) => agent.id === "codex"), { url, token }, { home: dir, platform: "linux" })
+		const result = await configureMcp(AGENTS.find((agent) => agent.id === "codex"), { url, token }, { home: dir, env: {}, platform: "linux" })
 		assert.equal(result.status, "skipped", original)
 		assert.equal(await readFile(path.join(dir, ".codex/config.toml"), "utf8"), original)
 	}
