@@ -29,6 +29,6 @@ Handle missing matches before iterating. Resolve relative links against the fina
 
 Use synchronous requests for generic URLs on monthly shared-key plans. For an eligible service key, submit with `async=1`, `api_key` and `url`. Optional inputs are `method`, `body`, `country` and `render_js=1`. Omit state, city, ASN and extraction rules on submission.
 
-Save the returned `response_id`. Poll the same endpoint with GET, the same `api_key` and that value as `snapshot_id`. Omit `url` and `async`. Add `json_response=1` if you need a wrapper. Follow the [polling limits](errors.md).
+Save the returned `response_id`. Poll the same endpoint with GET, the same `api_key` and that value as `snapshot_id`. Omit `url` and `async`. Add `json_response=1` if you need a wrapper. If submission times out without an ID, stop and report that the outcome is unknown. Follow the [polling limits](errors.md).
 
 See [GET examples](https://docs.webscrapingapi.com/webscrapingapi/basic-api-requests/get-request) and [async examples](https://docs.webscrapingapi.com/webscrapingapi/basic-api-requests/async-request).

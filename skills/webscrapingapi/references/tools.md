@@ -1,129 +1,105 @@
-# Tool reference
+# Web MCP tool reference
 
-Every tool returns JSON in the MCP result's text content. A complete tool result is at most 16 KiB; anything larger arrives in chunks you continue with `web_read_more`. You only see the tools and engines the user's plan includes.
+Read the current session's `tools/list` first. Each tool's `inputSchema` lists its available engines, backends and parameters. The examples below show the `name` and `arguments` for `tools/call`. Only use examples within the user's authorized scope.
 
-Full reference: https://docs.webscrapingapi.com/web-mcp/tools
+The text block normally contains JSON. Check `isError` before using it. Text results have a 16 KiB budget. Screenshots arrive separately. Structured results usually contain `source`, `retrieved_at` and `data`. Large results can become captures. See `web_read_more` below.
+
+Use public HTTP(S) URLs without credentials, up to 8,192 characters for `url`. When supported, `country` is a two-letter code. For `serp_search` and `data_fetch`, `params` accepts up to 30 engine-specific fields. Keys match `^[a-z][a-z0-9_]{0,63}$`. Values are strings up to 2,048 characters, numbers or booleans. Keep credentials, routing, callbacks, job controls and timeouts out of `params`.
 
 ## web_search
 
-Google organic results.
-
-| Argument | Notes |
-| --- | --- |
-| `query` | Required, 1–2,048 characters |
-| `country` | Two-letter code, e.g. `us`. Reuse it when reading the results |
-| `limit` | 1–10, default 5 |
-
-Returns `results` (`rank`, `title`, `url`, `snippet`), `retrieved_at`, `truncated`. Snippets are not evidence: read the pages.
+Google organic search requires `query` (1–2,048 characters). Optional `country` and `limit` (integer 1–10, default 5) control geography and result count. The limit only affects returned rows.
 
 ```json
-{ "query": "Mozilla Readability documentation", "country": "us", "limit": 5 }
+{"name":"web_search","arguments":{"query":"Mozilla Readability documentation","country":"us","limit":5}}
 ```
+
+Read `results` for `rank`, `title`, `url` and `snippet`. If `truncated` is true, the server shortened text or dropped rows. Search has no continuation cursor.
 
 ## web_read
 
-One public page as Markdown (or raw HTML, links or extracted fields).
-
-| Argument | Notes |
-| --- | --- |
-| `url` | Required, public HTTP(S), no credentials in it |
-| `country` | Two-letter code |
-| `render_js` | `true` for JavaScript-heavy pages (Web Scraping API). Browser API always renders; don't send `false` with it |
-| `backend` | `web-scraping-api` or `browser-api`. Leave unset: the server picks Web Scraping API when available |
-| `format` | `markdown` (default), `html`, or `links` (`{url, text}` objects) |
-| `extract_rules` | Only these fields. Each value is a CSS selector, or `{selector, selector_type: "css"\|"xpath", output: "text"\|"html"\|"@attr", all: 1}` |
-
-Markdown result fields: `source_id`, `backend`, `render_js`, `requested_url`, `final_url`, `title`, `retrieved_at`, `expires_at`, `content_thin`, `extraction`, `markdown`, `truncated`, `next_cursor`.
-
-- `truncated: true` → call `web_read_more` with `source_id` and `next_cursor` until `next_cursor` is `null` (or you have what you need). Continuing is free.
-- `content_thin: true` → retry once with `render_js: true` (Web Scraping API only), or pick another source.
-- `format`/`extract_rules` results hold `source`, `retrieved_at` and `data`. If too large, they become a capture with a `content` chunk: read every chunk, join them in order, then parse the JSON.
+Supply `url` and optionally `country`. Normally omit `backend`. The server chooses `web-scraping-api` when available (credits, static by default), otherwise `browser-api` (bandwidth, always rendered). Set `render_js` to `true` for JavaScript if needed. Browser API rejects `false`.
 
 ```json
-{ "url": "https://example.com/", "extract_rules": { "title": "h1", "links": { "selector": "a", "output": "@href", "all": 1 } } }
+{"name":"web_read","arguments":{"url":"https://example.com/","country":"us"}}
 ```
+
+Default `format` is `markdown`. The result includes `markdown`, `title`, `requested_url`, `final_url`, `retrieved_at`, `backend`, `render_js`, `content_thin`, `extraction` and capture metadata. Select `html` for page HTML or `links` for up to 1,000 distinct public links with `url` and `text`.
+
+For specific fields, omit `format` and supply nonempty `extract_rules` (up to 8 KiB). Field names match `^[A-Za-z_][A-Za-z0-9_-]{0,63}$`. Each field maps to a CSS selector or an object with `selector` (1–512 characters), optional `selector_type` (`css` or `xpath`), `output` (such as `text`, `html` or `@href`), `all` and `clean` (booleans or 0/1).
+
+```json
+{"name":"web_read","arguments":{"url":"https://example.com/","extract_rules":{"title":"h1","links":{"selector":"a","output":"@href","all":1}}}}
+```
+
+HTML, links and field extraction use the structured result format.
 
 ## web_read_more
 
-| Argument | Notes |
-| --- | --- |
-| `source_id` | Exactly as returned |
-| `cursor` | The previous `next_cursor`, unchanged |
+Replace both placeholders with the original `source_id` and latest non-null `next_cursor` from the same capture. Use the same connection and send the cursor unchanged. Continuation is free.
 
-Same fields as `web_read`. Captures last at most one hour and can be evicted sooner; on `SOURCE_EXPIRED`, call `web_read` again only if you still need the page (it is a new, billed fetch and may differ).
+```json
+{"name":"web_read_more","arguments":{"source_id":"SOURCE_ID_FROM_CAPTURE","cursor":"NEXT_CURSOR_FROM_PREVIOUS_CHUNK"}}
+```
+
+- For page text, read `markdown` while `truncated` is true and more evidence is needed.
+- For `kind: "data"`, join every `content` chunk in order without separators until `next_cursor` is null. Parse only complete `format: "json"` results as JSON. Keep `format: "html"` as text.
+- If a chunk is missing, a cursor repeats or the capture expires, report incomplete coverage. Captures expire by `expires_at` within an hour and can disappear earlier. Keep new captures separate.
 
 ## serp_search
 
-Structured results from other engines, including ads, local results, knowledge graph, prices and trends.
-
-| Argument | Notes |
-| --- | --- |
-| `engine` | `google`, `bing`, `duckduckgo`, `yandex`, `google_maps`, `google_hotels`, `google_flights`, `google_trends`, `google_reverse_image` (only those the account has) |
-| `query` | The `q` parameter; required by most engines |
-| `country` | Two-letter code |
-| `params` | Other engine parameters: `{"type":"place","data":"..."}` for a Maps place, `{"hl":"fr","device":"mobile"}`, `{"geo":"US","date":"2026-01-01 2026-06-30"}` for Trends, `{"url":"..."}` for reverse image |
+Choose an advertised `engine` from `google`, `bing`, `duckduckgo`, `yandex`, `google_maps`, `google_hotels`, `google_flights`, `google_trends` or `google_reverse_image`. Most require `query` (1–2,048 characters). Add `country` and `params` as applicable. Reverse image search takes a public image URL in `params.url`.
 
 ```json
-{ "engine": "google_maps", "query": "coffee shops in Austin", "country": "us" }
+{"name":"serp_search","arguments":{"engine":"google_maps","query":"coffee shops in Austin","country":"us","params":{"type":"search"}}}
 ```
 
 ## data_fetch
 
-Parsed JSON from the Data API for supported sites; no HTML parsing.
-
-| Argument | Notes |
-| --- | --- |
-| `engine` | e.g. `amazon`, `ebay`, `walmart_spreetail`, `homedepot`, `lowes`, `target_async`, `booking_async` (the schema lists the account's engines) |
-| `type` | e.g. `product`, `search`, `reviews`, `bestsellers` |
-| `params` | Query parameters, e.g. `{"product_id":"B07G9MNF3Q","amazon_domain":"amazon.de"}` or `{"q":"usb c hub"}` |
-| `inputs` | Async and batch engines: 1–100 input objects, e.g. `[{"url":"https://www.target.com/p/..."}]` |
-
-Returns `source`, `retrieved_at`, `data`; large results become a capture (see `web_read`). Async engines may return `job_id` and `status: "running"`: call `job_status`.
+Use the exact advertised `engine` such as `amazon` or `ebay`. Supply its required `type` and `params`, or `inputs` for batch engines such as `target_async` when available. The schema accepts 1–100 input objects. Engine limits and the hosted 64 KiB request limit may require smaller batches.
 
 ```json
-{ "engine": "amazon", "type": "product", "params": { "product_id": "B07G9MNF3Q" } }
+{"name":"data_fetch","arguments":{"engine":"amazon","type":"product","params":{"product_id":"B07G9MNF3Q"}}}
 ```
+
+Check each returned record for errors or missing fields, even on success. If still running, use `job_status`.
 
 ## ai_ask
 
-What an AI assistant answers a signed-out user, with its citations.
+Only when explicitly requested, send `prompt` (1–10,000 characters) to an advertised `engine`. Supported names are `chatgpt`, `gemini`, `perplexity`, `copilot` or `google_ai_mode`. Optional `country` has no effect on `gemini`. Only `chatgpt` accepts `web_search` (default `true`).
 
-| Argument | Notes |
-| --- | --- |
-| `engine` | `chatgpt`, `gemini`, `perplexity`, `copilot`, `google_ai_mode` |
-| `prompt` | 1–10,000 characters, as a user would type it |
-| `country` | Two-letter code (not used by `gemini`) |
-| `web_search` | `chatgpt` only, default `true` |
+```json
+{"name":"ai_ask","arguments":{"engine":"chatgpt","prompt":"How does a solar eclipse occur?","web_search":false}}
+```
 
-Answers take 30–90 seconds. The tool waits about 25 seconds, then returns `job_id` and `status: "running"`.
+Attribute the answer to the assistant and verify any citations. A pending result includes a `job_id`.
 
 ## job_status
 
-| Argument | Notes |
-| --- | --- |
-| `job_id` | From `data_fetch` or `ai_ask`, e.g. `chatgpt:…` |
+For `status: "running"`, replace the entire placeholder with the exact `job_id` from `data_fetch` or `ai_ask`. Poll on the same account every 10–30 seconds. Set a stopping time. Checking is free.
 
-Free. Returns the result, or `status: "running"`: wait 10–30 seconds and check again. Don't poll faster.
+```json
+{"name":"job_status","arguments":{"job_id":"chatgpt:JOB_ID_FROM_AI_ASK"}}
+```
+
+A finished job returns data or a capture. Preserve the ID if a check fails or the job still runs. Avoid resubmission.
 
 ## browser_interact
 
-A real browser: runs actions, then returns the final page like `web_read`, plus a screenshot image if asked.
+Requires `url`. Optional fields include `country`, `device` (`desktop`, `tablet` or `mobile`), `wait_for_css` (1–512 characters), `wait_for` (100–60,000 ms) and `wait_until` (`load`, `domcontentloaded`, `networkidle0` or `networkidle2`).
 
-| Argument | Notes |
-| --- | --- |
-| `url` | Required |
-| `actions` | Up to 25 steps: `{"action":"click","selector":"..."}`, `typed_value` (`selector`, `value`), `select`, `scrollTo`, `scrollInf`, `scrollPx`, `wait_for_css`, `submit`, `solve_captcha`, `load_full_page`, `screenshot`, and others |
-| `wait_for_css` | Wait for a selector before reading |
-| `wait_for` | Extra wait, 100–60,000 ms |
-| `wait_until` | `load`, `domcontentloaded`, `networkidle0`, `networkidle2` |
-| `device` | `desktop`, `tablet`, `mobile` |
-| `country` | Two-letter code |
-| `screenshot`, `full_page` | Return a PNG of the final page (whole page with `full_page`) |
+`actions` accepts up to 25 ordered steps within 16 KiB. Check the schema for exact action names such as `click`, `typed_value`, `select`, `scrollTo` and `wait_for_css`. Each step needs `action` and any relevant scalar arguments. Follow [security guidance](../rules/security.md) before interacting.
 
 ```json
-{ "url": "https://example.com/search", "actions": [{ "action": "typed_value", "selector": "#q", "value": "shoes" }, { "action": "click", "selector": "button[type=submit]" }, { "action": "wait_for_css", "selector": ".results" }], "screenshot": true }
+{"name":"browser_interact","arguments":{"url":"https://example.com/","device":"desktop","wait_for_css":"h1","screenshot":true,"full_page":true}}
 ```
+
+Expect a Markdown capture. Use `screenshot` for the final image and `full_page` with it for the whole page. Inspect each image block's `mimeType` and `data`. Images may be omitted due to size limits.
 
 ## account_usage
 
-No arguments, free. Returns `accounts`, one per credential, each with `products` and either `usage` or `error`. Package accounts also get `credits`: `available` (spendable credits), `funded` (this period's total) and `renews_at`. The raw `usage.period` values are in micros (1 credit = 1,000,000 micros); report `credits` to the user, not micros.
+```json
+{"name":"account_usage","arguments":{}}
+```
+
+Free. The response covers up to 12 credentials. Inspect each entry in `accounts` for `products` and `usage` or `error`. Report `credits.available` when present, with `credits.funded` and `credits.renews_at` if useful. One credit equals 1,000,000 micros. Otherwise use the reported quota and unit. Treat missing or failed entries as unknown.

@@ -1,40 +1,27 @@
-# Workflows
+# Research workflows
 
-Recipes for common tasks. Each step names the tool; the same steps work with the CLI (see [cli.md](cli.md)).
+Start with the session's [tool schemas](tools.md). If supported, the MCP resource `wsa://guides/web-research` provides guidance and the `web_research` prompt accepts a `question` of 1–4,096 characters.
 
-## Answer a question with cited sources
+## Answer a question with sources
 
-1. `web_search` with a focused query (add `country` if geography matters).
-2. Pick 2–5 relevant, preferably primary sources from `results`. Skip duplicates and obvious content farms.
-3. `web_read` each one. Continue with `web_read_more` while `truncated` is true and the answer may be further down.
-4. If `content_thin` is true, retry that URL once with `render_js: true`, or use another source.
-5. Answer from what you read, linking each claim to `final_url` (or `requested_url`). Say when the sources disagree or don't cover something.
-6. Check dates on the page when freshness matters: `retrieved_at` is when you fetched it, not when it was published.
+1. Read a supplied public URL directly with `web_read`. Otherwise use `web_search` and select authoritative primary sources. Use the same `country` for search and reading when relevant.
+2. Check the title, final destination and content. Follow `web_read_more` for needed evidence. If `content_thin` is true after a static `web-scraping-api` read and rendering could help, allow at most one more metered read with `render_js: true` within budget. For already rendered pages, look for another source.
+3. Link claims to safe `final_url` values, falling back to `requested_url`. Verify dates in the content. `retrieved_at` only tells when the service fetched it. Disclose conflicting evidence, inaccessible pages, snippets and incomplete captures.
 
-## Read a page you already have
+## Collect structured records
 
-Call `web_read` with the URL directly; no search needed. For only a few fields, use `extract_rules`. For a list of links to follow, use `format: "links"`.
+Use `serp_search` for places, travel, trends or full search results. For a supported retailer or listing site, use `data_fetch` with the exact engine and inputs. For page fields use `web_read` with `extract_rules`. For public links use `format: "links"`.
 
-## Product, listing or review data
+Check `account_usage` if available before large batches. Agree on scope and cost. Compare returned rows with the requested items. Inspect arrays and `result` or `results` for individual errors. Report successful, failed and missing records separately. Avoid repeating a whole batch to recover missing rows.
 
-1. If the site has a Data API engine (Amazon, eBay, Walmart, Target, Home Depot, Lowe's, Booking.com and others: check `data_fetch`'s `engine` list), use `data_fetch`. It returns parsed JSON.
-2. Otherwise use `web_read` with `extract_rules` for the fields you need.
-3. For many items, ask the user before running dozens of calls; batch engines take up to 100 `inputs` in one call.
+## Follow a pending job
 
-## Local businesses, travel and trends
+Use `job_status` with the returned `job_id` every 10–30 seconds until a result, failure or agreed deadline. Continue large results with `web_read_more`. If polling stops early, retain the job ID and report that the result is pending. See [error handling](errors.md).
 
-Use `serp_search`: `google_maps` for places (then `params: {"type":"place","data":"..."}` for one place's details), `google_hotels`, `google_flights`, or `google_trends` (`params: {"geo":"US","date":"..."}`).
+## Compare AI answers
 
-## What do AI assistants say about a brand or topic?
+For each explicitly requested engine, use `ai_ask` with the authorized prompt. Separate assistant statements from independently verified claims. Inspect cited URLs before opening them. Label missing answers and citations.
 
-1. `ai_ask` the same prompt to each engine the user cares about (`chatgpt`, `gemini`, `perplexity`, `copilot`, `google_ai_mode`).
-2. Each call usually returns a `job_id` with `status: "running"`. Call `job_status` for each every 10–30 seconds until it returns the answer.
-3. Compare the answers and their cited sources. Report them as what each assistant said, not as facts.
+## Interact with a public page
 
-## Pages that need clicks, typing or scrolling
-
-Use `browser_interact` with `actions` (up to 25 steps), then `wait_for_css` for the element that shows the result. Ask for `screenshot: true` when the user needs to see the page. Use it only when `web_read` (with `render_js`) can't get the content: it costs more.
-
-## Before a large job
-
-Call `account_usage` (free). Estimate the calls the job needs, tell the user what it will use, and ask before going ahead when it is more than a handful.
+Use `browser_interact` for required steps or screenshots. Confirm selectors from the page and limit actions to the user's request. Wait for a meaningful result with `wait_for_css`. Check the final text and any returned images before reporting success. Follow the [security guidance](../rules/security.md).

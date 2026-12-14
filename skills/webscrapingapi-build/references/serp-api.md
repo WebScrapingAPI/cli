@@ -14,8 +14,8 @@ For a standard Google search use `engine=google`, `q` and `response=json`. Check
 
 ## Async Google search
 
-1. Submit once on the SERP endpoint with `engine=google_async`. Save `snapshot_id` or, if absent, `response_id`.
-2. Retrieve with GET on the **snapshot endpoint** `https://ecom.webscrapingapi.com/v1`. Use the same `api_key`, the saved ID as `snapshot_id`, and `type=serp`. Omit `engine` and `q`.
-3. Check for pending or failed status before parsing results. Follow the [polling limits](errors.md).
+1. Submit once on the SERP endpoint with `engine=google_async` and `q`. Save `snapshot_id` or, if absent, `response_id`. Check for an accepted job even on an HTTP error. If acceptance is uncertain, stop and follow [recovery rules](errors.md).
+2. Switch to GET on the **snapshot endpoint** `https://ecom.webscrapingapi.com/v1`. Use the original SERP key as `api_key`, the saved ID as `snapshot_id` and `type=serp`. Omit `engine` and `q`. Repeating the original search starts another job.
+3. If the job is pending, poll that same snapshot within the [polling limits](errors.md). Stop on failure or completed results.
 
 See [Google Search](https://docs.webscrapingapi.com/google-search-api/google-search-engines/google-search-api) and [Google async retrieval](https://docs.webscrapingapi.com/google-search-api/google-search-engines/google-search-api-async).
