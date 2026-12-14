@@ -1,0 +1,100 @@
+name: Release CLI
+
+on:
+  pull_request:
+    branches: [production]
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: cli-production
+  queue: max
+
+jobs:
+  verify:
+    # IDs pin the owner and repository across renames. Only the owner may
+    # author, merge and rerun a release. A fork cannot supply release code.
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.ref == 'refs/heads/production' &&
+      github.event.repository.id == 1492860901 &&
+      github.event.pull_request.head.repo.id == 1492860901 &&
+      github.event.pull_request.user.id == 1799877 &&
+      github.event.pull_request.merged_by.id == 1799877 &&
+      github.actor_id == '1799877' && github.triggering_actor == 'suciudan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      publish: ${{ steps.package.outputs.publish }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      checksum: ${{ steps.package.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Check production sign-in routes
+        run: node scripts/check-production.js
+      - name: Select version and test the release tarball
+        id: package
+        run: node scripts/prepare-release.js
+      - name: Store the tested tarball
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-${{ github.run_attempt }}
+          path: ${{ steps.package.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: verify
+    # Re-check the rerun actor here too. A rerun of only this job reuses
+    # the original artifact, without rerunning the verify job's conditions.
+    if: github.triggering_actor == 'suciudan' && github.actor_id == '1799877'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      CHECKSUM: ${{ needs.verify.outputs.checksum }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          merge-multiple: true
+      - name: Verify the exact package before publishing
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$CHECKSUM" =~ ^[0-9a-f]{128}$ ]]
+          echo "$CHECKSUM  webscrapingapi-cli-$VERSION.tgz" | sha512sum -c -
+      - name: Publish with npm trusted publishing
+        if: needs.verify.outputs.publish == 'true'
+        run: npm publish "./webscrapingapi-cli-$VERSION.tgz" --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org/
+      - name: Tag the merged commit and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --target "$MERGE" --title "v$VERSION" --generate-notes
+          fi

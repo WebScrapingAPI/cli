@@ -1,52 +1,34 @@
 # Scraper API
 
-`https://api.webscrapingapi.com/v2` — methods `GET`, `POST`, `PUT`, `PATCH`.
+Send `GET` to `https://api.webscrapingapi.com/v2` with `api_key` and the public target `url`. A standard read returns the page body. Use the [Browser API](browser-api.md) for browser actions, screenshots or custom target headers on GET.
 
-## Parameters
-
-| Parameter | Notes |
+| Parameter | Behavior |
 | --- | --- |
-| `api_key` | Required. |
-| `url` | Required (except when polling with `snapshot_id`). |
-| `method` | Target request method: `GET`, `POST`, `PUT`, `PATCH`. |
-| `body` | Forwarded to the target for body-capable methods. |
-| `render_js` | `1` to render JavaScript. |
-| `country` | 2-letter code. |
-| `state` | Only with `country=us` or `country=au`. |
-| `city` | Requires `country` (and `state` for `us`/`au`). |
-| `asn` | Requires `country`; `AS12345` or `12345`. |
-| `extract_rules` | JSON string of CSS/XPath rules (below). Not with `json_dom=1`. |
-| `json_dom` | `1` for a parsed DOM-like JSON. |
-| `json_response` | `1` to wrap body, headers, status, type and metadata in JSON. |
-| `async` | `1` to submit a job; returns `{"response_id": "..."}`. |
-| `snapshot_id` | Poll an async job. Not with `url`. |
-| `timeout` | Maximum request timeout. |
+| `method`, `body` | Target method can be GET, POST, PUT or PATCH. Forward a body and custom target headers only on body-capable requests. |
+| `render_js` | Set to `1` for JavaScript rendering. |
+| `country`, `state`, `city` | Use a two-letter country code. State applies to `us` or `au` only. City requires country and, for those two countries, state. |
+| `asn` | Requires country. Accepts an AS number with or without the `AS` prefix. |
+| `timeout` | Request timeout in milliseconds. |
+| `json_response=1` | Wrap the body, headers, status and metadata in JSON. |
+| `json_dom=1` | Return the parsed DOM as JSON. Mutually exclusive with `extract_rules`. |
 
-Custom target headers are only forwarded on body-capable methods, not on plain GET.
+## Extract fields
 
-Without `json_response`, `json_dom`, `extract_rules` or `async`, the response body is the target page itself.
+Serialize one object as the `extract_rules` query value. Each field maps to a selector string or a rule object. Use `selector_type` of `css` or `xpath`. Set `all` explicitly for one or multiple matches and `clean` to control whitespace cleanup.
 
-## Extraction rules
-
-Each rule is a selector string or an object with `selector`, `selector_type` (`css` or `xpath`), `output` (for example `text` or `@href`), `all` (`0`/`1`) and `clean` (`0`/`1`).
-
-```bash
-RULES='{"title":{"selector":"h1","output":"text","clean":1},"links":{"selector":"a","output":"@href","all":1}}'
-curl --get "https://api.webscrapingapi.com/v2" \
-  --data-urlencode "api_key=$WEBSCRAPINGAPI_API_KEY" \
-  --data-urlencode "url=https://example.com" \
-  --data-urlencode "extract_rules=$RULES"
+```json
+{
+  "title": { "selector": "h1", "output": "text", "all": 0, "clean": 1 },
+  "links": { "selector": "a[href]", "output": "@href", "all": 1 }
+}
 ```
 
-## Async
+Handle missing matches before iterating. Resolve relative links against the final page URL.
 
-Submit with `async=1` (accepts only `url`, `method`, `body`, `country`, `render_js=1`), then poll:
+## Async scrapes
 
-```bash
-curl --get "https://api.webscrapingapi.com/v2" \
-  --data-urlencode "api_key=$WEBSCRAPINGAPI_API_KEY" \
-  --data-urlencode "snapshot_id=$RESPONSE_ID" \
-  --data-urlencode "json_response=1"
-```
+Use synchronous requests for generic URLs on monthly shared-key plans. For an eligible service key, submit with `async=1`, `api_key` and `url`. Optional inputs are `method`, `body`, `country` and `render_js=1`. Omit state, city, ASN and extraction rules on submission.
 
-Poll every 10–30 seconds with backoff until the job is ready.
+Save the returned `response_id`. Poll the same endpoint with GET, the same `api_key` and that value as `snapshot_id`. Omit `url` and `async`. Add `json_response=1` if you need a wrapper. Follow the [polling limits](errors.md).
+
+See [GET examples](https://docs.webscrapingapi.com/webscrapingapi/basic-api-requests/get-request) and [async examples](https://docs.webscrapingapi.com/webscrapingapi/basic-api-requests/async-request).

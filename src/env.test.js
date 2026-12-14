@@ -20,7 +20,22 @@ test(".env gets the key added or replaced, other lines kept, and a missing .giti
 	assert.equal((await writeEnvKey({ dir, apiKey: key })).gitignored, true)
 	const fresh = await mkdtemp(path.join(os.tmpdir(), "wsa-cli-env-"))
 	await writeEnvKey({ dir: fresh, apiKey: key })
-	assert.equal((await stat(path.join(fresh, ".env"))).mode & 0o077, 0)
+	if(process.platform !== "win32") assert.equal((await stat(path.join(fresh, ".env"))).mode & 0o077, 0)
 	const injected = [key, "INJECT=1"].join("\n")
 	await assert.rejects(writeEnvKey({ dir, apiKey: injected }), /Invalid API key/u)
+})
+
+test("env accepts production keys by default and test keys for explicit development servers", async () => {
+	const dir = await mkdtemp(path.join(os.tmpdir(), "wsa-cli-env-"))
+	const production = "sk-wsa-" + "a".repeat(48)
+	const development = "sk-wsa-test-" + "b".repeat(48)
+	const mcpUrl = "http://127.0.0.1:3005/mcp"
+	await writeEnvKey({ dir, apiKey: production })
+	for(const apiKey of [development, production.slice(0, -1), production + "0", [production]]) {
+		await assert.rejects(writeEnvKey({ dir, apiKey }), /Invalid API key/u)
+	}
+	await assert.rejects(writeEnvKey({ dir, apiKey: production, mcpUrl }), /Invalid API key/u)
+	assert.equal(await readFile(path.join(dir, ".env"), "utf8"), `WEBSCRAPINGAPI_API_KEY=${production}\n`)
+	await writeEnvKey({ dir, apiKey: development, mcpUrl })
+	assert.equal(await readFile(path.join(dir, ".env"), "utf8"), `WEBSCRAPINGAPI_API_KEY=${development}\n`)
 })

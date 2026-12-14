@@ -1,13 +1,13 @@
 import path from "node:path"
 
+import { isSharedApiKey } from "./credentials.js"
 import { readText, writePrivateFile } from "./files.js"
 
 export const ENV_NAME = "WEBSCRAPINGAPI_API_KEY"
-const API_KEY = /^cpm_[a-f0-9]{48}$/u
 
 /** Sets WEBSCRAPINGAPI_API_KEY in <dir>/.env, keeping every other line. */
-export async function writeEnvKey({ dir = process.cwd(), apiKey }) {
-	if(!API_KEY.test(apiKey ?? "")) throw new Error("Invalid API key.")
+export async function writeEnvKey({ dir = process.cwd(), apiKey, mcpUrl }) {
+	if(!isSharedApiKey(apiKey, mcpUrl)) throw new Error("Invalid API key.")
 	const file = path.join(dir, ".env")
 	const lines = ((await readText(file)) ?? "").split("\n").filter((line, index, all) => line || index < all.length - 1)
 	const kept = lines.filter((line) => !new RegExp(`^\\s*(export\\s+)?${ENV_NAME}\\s*=`, "u").test(line))

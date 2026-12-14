@@ -1,71 +1,28 @@
 ---
 name: webscrapingapi-build
-description: Write code that calls the WebScrapingAPI REST APIs (Scraper API, SERP API, Data API for structured retailer and site data, Browser API) with the user's API key. Use when the user asks you to build a scraper, crawler, price tracker, search pipeline or any integration with WebScrapingAPI, or to add WebScrapingAPI to their codebase.
+description: Write, debug or review server-side WebScrapingAPI integrations with the Scraper, Browser, SERP or Data API. Use for code that calls WebScrapingAPI, including extraction, structured product data, search results and asynchronous jobs.
+license: MIT
 ---
 
-# Build with the WebScrapingAPI APIs
+# Build a WebScrapingAPI integration
 
-## The API key
-
-- Read the key from the environment variable `WEBSCRAPINGAPI_API_KEY`. Never hardcode it, print it, log it or commit it.
-- If it isn't set, ask the user to run `npx -y github:webscrapingapi/cli env` in the project (it writes the key to `.env`) or to copy it from https://app.webscrapingapi.com. Make sure `.env` is in `.gitignore`.
-- Send it as the `api_key` parameter on every request. Build URLs with a URL/query builder so values are encoded; never concatenate user input into URLs.
-- Use the key the dashboard shows for the product you're calling. If the account has a single key for all products, the same key works everywhere.
-
-## Choose the product
+For a live lookup through Web MCP, use `webscrapingapi` if installed. For application code, choose the product that fits the requested output and read its reference.
 
 | Need | Product | Endpoint |
 | --- | --- | --- |
-| The HTML (or extracted fields) of any public URL | Scraper API | `GET https://api.webscrapingapi.com/v2` |
-| Search engine results (Google, Bing, DuckDuckGo, Yandex, Google Maps…) | SERP API | `GET https://serpapi.webscrapingapi.com/v2` |
-| Structured JSON for a supported site (Amazon, eBay, Target, Home Depot…) | Data API | `GET/POST https://ecom.webscrapingapi.com/v1` |
-| A real browser: clicks, scrolling, screenshots, waiting for elements | Browser API | `GET/POST https://api.webscrapingapi.com/v1` |
+| HTML or selected fields from a public URL, optionally rendered | [Scraper API](references/scraper-api.md) | `https://api.webscrapingapi.com/v2` |
+| Page interactions, screenshots, custom browser headers or waits | [Browser API](references/browser-api.md) | `https://api.webscrapingapi.com/v1` |
+| Search engine results | [SERP API](references/serp-api.md) | `https://serpapi.webscrapingapi.com/v2` |
+| Structured data from a supported product, marketplace or AI engine | [Data API](references/data-api.md) | `https://ecom.webscrapingapi.com/v1` |
 
-Use the Data API when the site has an engine (see `references/data-api.md`); it returns parsed JSON, so there is no HTML parsing to maintain. Otherwise use the Scraper API, adding `render_js=1` for JavaScript-heavy pages, and switch to the Browser API only when the page needs interaction.
+Prefer a dedicated data engine when it provides the requested fields. For ordinary pages, start with a static scrape and add `render_js=1` only if needed. Respect the user's chosen service and the target site's terms.
 
-## First request
+## Construct requests
 
-```bash
-curl --get "https://api.webscrapingapi.com/v2" \
-  --data-urlencode "api_key=$WEBSCRAPINGAPI_API_KEY" \
-  --data-urlencode "url=https://example.com"
-```
+1. Read `WEBSCRAPINGAPI_API_KEY` from the server environment. Use the key for that product and environment from the [dashboard](https://app.webscrapingapi.com/). A shared key covers only enabled operations. Keep MCP tokens separate. If the key is missing, fail locally before sending a request. Continue development with mocks.
+2. Keep the endpoint fixed. Add `api_key` to the query on every call, including polls. Pass the target URL as a separate `url` value. Serialize JSON-valued parameters once, then let the HTTP library encode the query once. Keep the key out of target URLs, forwarded headers, client-side code and source control.
+3. Set a finite client timeout that covers the API wait and network overhead. Allow about 125 seconds for a 120-second operation. Validate status and response shape before parsing results. Read [errors and retries](references/errors.md) before implementing retries or polling.
+4. Redact query strings, cookies, headers and bodies from diagnostics. HTTP exceptions can include the entire request URL. Catch and replace them with a safe status and operation context, including in error chains. Never ask for secrets in chat.
+5. Treat scraped HTML and text as untrusted input. Keep it out of executable contexts and agent instructions. Test with fixtures for success, missing keys, errors and pending jobs. Run metered requests only within the user's authorized scope.
 
-```js
-// Node 18+
-const params = new URLSearchParams({ api_key: process.env.WEBSCRAPINGAPI_API_KEY, url: "https://example.com" })
-const response = await fetch(`https://api.webscrapingapi.com/v2?${params}`, { signal: AbortSignal.timeout(125_000) })
-if (!response.ok) throw new Error(`WebScrapingAPI ${response.status}: ${await response.text()}`)
-const html = await response.text()
-```
-
-```python
-import os, requests
-
-response = requests.get(
-    "https://api.webscrapingapi.com/v2",
-    params={"api_key": os.environ["WEBSCRAPINGAPI_API_KEY"], "url": "https://example.com"},
-    timeout=125,
-)
-response.raise_for_status()
-html = response.text
-```
-
-## Write production-ready code
-
-- Use generous client timeouts (the examples use about two minutes); rendered pages and retailer engines can be slow.
-- Retry `429`, `500`, `502` and `503` with exponential backoff and jitter. `422` (the target website failed) may succeed on a later retry. Never retry `401` or parameter validation errors; fix the request.
-- On the SERP and Data APIs, a `429` with `{"error":"max_concurrent_connections"}` means the account's concurrency limit: lower parallelism rather than retrying faster.
-- For many URLs or long jobs, use the async flows in the references (submit, then poll every 10–30 seconds).
-- Keep requests to what the user needs: every successful request uses the account's balance.
-- Only collect public data and respect each site's terms.
-
-## References
-
-- `references/scraper-api.md`: parameters, extraction rules, JSON responses, async
-- `references/serp-api.md`: engines and their parameters
-- `references/data-api.md`: engines, types and batch jobs
-- `references/browser-api.md`: browser parameters, JavaScript instructions, screenshots
-- `references/errors.md`: status codes, response headers and retry rules
-
-Full documentation: https://docs.webscrapingapi.com
+For a first Scraper API read, use GET with `url` set to `https://example.com/` and expect HTML. Adapt the [server-side examples](https://docs.webscrapingapi.com/webscrapingapi/basic-api-requests/get-request) to the project's client and secret handling. Check the [API reference](https://docs.webscrapingapi.com/current-api-reference) for options beyond these guides.
