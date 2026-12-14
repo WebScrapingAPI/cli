@@ -24,17 +24,23 @@ node scripts/check-production.js
 
 Test `node bin/webscrapingapi-cli.js login --no-browser` with an existing production account and an isolated profile. Verify `status` and `tools`. Revoke the temporary token with `logout`. Never use live signups as a release check.
 
-Sign in to npm with the sole owner account. For a new name, use the tested tarball for the first publication. Verify ownership and configure [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for the exact workflow and environment.
+Sign in to npm with the sole owner account. To reserve a new name before the first GitHub release, use a separate prerelease in an isolated folder. Keep the stable version available for the production PR.
 
 ```sh
 npm whoami
-npm publish ./webscrapingapi-cli-0.1.0.tgz --access public --ignore-scripts
+reserve=$(mktemp -d)
+tar -xzf ./webscrapingapi-cli-0.1.0.tgz --strip-components=1 -C "$reserve"
+(
+  cd "$reserve"
+  npm pkg set version=0.1.0-rc.0
+  npm stage publish --access public --ignore-scripts --tag next
+)
 npm owner ls webscrapingapi-cli
 npm trust github webscrapingapi-cli --repo WebScrapingAPI/cli --file release.yml --env production --allow-publish
 npm trust list webscrapingapi-cli
 ```
 
-Use npm's two-factor authentication. Configure trusted publishing close to the first automated publish. A new connection expires if unused for two days. The initial production merge can verify an identical manually published version and create its GitHub release. This does not exercise the OIDC connection.
+Keep the prerelease unpublished. Removing the last stage before a stable release can remove the package placeholder and its trust settings, triggering a [24-hour publishing delay](https://docs.npmjs.com/policies/unpublish/). Confirm ownership and [trusted publishing](https://docs.npmjs.com/trusted-publishers/) with two-factor authentication. Merge the production PR within two days so the first automated publish validates the connection. Verify the public release before discarding the reservation.
 
 ## Versioning and recovery
 

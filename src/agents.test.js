@@ -23,6 +23,7 @@ test("detects agents by their home directories, without PATH lookups when told n
 	assert.deepEqual(AGENTS.map((agent) => agent.id), ["claude-code", "codex", "gemini-cli", "cursor", "vscode", "windsurf", "opencode", "amp", "kiro", "grok", "zed", "antigravity", "openclaw", "hermes"])
 })
 
+// A simulated agent platform does not change the host filesystem. Windows uses ACLs.
 test("JSON-config agents get the server under their own key, keeping other servers and settings", async () => {
 	const dir = await home()
 	await mkdir(path.join(dir, ".cursor"))
@@ -45,7 +46,7 @@ test("JSON-config agents get the server under their own key, keeping other serve
 	assert.deepEqual(gemini.mcpServers.webscrapingapi, { httpUrl: url, headers: { Authorization: `Bearer ${token}` }, timeout: 90000 })
 	const windsurf = JSON.parse(await readFile(path.join(dir, ".codeium/windsurf/mcp_config.json"), "utf8"))
 	assert.deepEqual(windsurf.mcpServers.webscrapingapi, { serverUrl: url, headers: { Authorization: `Bearer ${token}` } })
-	assert.equal((await stat(path.join(dir, ".cursor/mcp.json"))).mode & 0o077, 0, "token files are private")
+	if(process.platform !== "win32") assert.equal((await stat(path.join(dir, ".cursor/mcp.json"))).mode & 0o077, 0, "token files are private")
 })
 
 test("a config file we cannot parse is left untouched and reported", async () => {
@@ -242,12 +243,12 @@ test("project configs hold the URL only, are readable, and skip agents without o
 	assert.deepEqual(JSON.parse(await readFile(path.join(cwd, ".gemini/settings.json"), "utf8")).mcpServers.webscrapingapi, { httpUrl: url, timeout: 90000 })
 	assert.deepEqual(JSON.parse(await readFile(path.join(cwd, ".cursor/mcp.json"), "utf8")).mcpServers.webscrapingapi, { url })
 	assert.deepEqual(JSON.parse(await readFile(path.join(cwd, ".vscode/mcp.json"), "utf8")).servers.webscrapingapi, { type: "http", url })
-	assert.equal((await stat(path.join(cwd, ".mcp.json"))).mode & 0o777, 0o644)
+	if(process.platform !== "win32") assert.equal((await stat(path.join(cwd, ".mcp.json"))).mode & 0o777, 0o644)
 	assert.equal((await configureProjectMcp(byId("windsurf"), { url }, context)).status, "skipped")
 	// An existing private file stays private.
 	await chmod(path.join(cwd, ".cursor/mcp.json"), 0o600)
 	await configureProjectMcp(byId("cursor"), { url }, context)
-	assert.equal((await stat(path.join(cwd, ".cursor/mcp.json"))).mode & 0o777, 0o600)
+	if(process.platform !== "win32") assert.equal((await stat(path.join(cwd, ".cursor/mcp.json"))).mode & 0o777, 0o600)
 	// From the home folder, project paths are the user-level configs: refused.
 	await assert.rejects(configureProjectMcp(byId("cursor"), { url }, { ...context, home: cwd }), /home folder/u)
 	await assert.rejects(configureProjectMcp(byId("cursor"), { url: "https://x\"y/mcp" }, context), /Invalid MCP URL/u)
@@ -280,7 +281,7 @@ test("Zed: the server goes into context_servers of a commented settings.json, co
 	const parsed = jsonc.parse(text, [], { allowTrailingComma: true })
 	assert.equal(parsed.theme, "One Dark")
 	assert.deepEqual(parsed.context_servers, { other: { url: "https://other.example/mcp" }, webscrapingapi: { url, headers: { Authorization: `Bearer ${token}` } } })
-	assert.equal((await stat(file)).mode & 0o777, 0o600)
+	if(process.platform !== "win32") assert.equal((await stat(file)).mode & 0o777, 0o600)
 	// Running again replaces our entry instead of adding a second one.
 	await configureMcp(byId("zed"), { url, token: apiKey }, { home: dir, platform: "darwin", env: {} })
 	assert.equal((await readFile(file, "utf8")).match(/webscrapingapi/gu).length, 1)
@@ -329,7 +330,7 @@ test("Hermes Agent: config.yaml references the token by name, comments kept; the
 	].join("\n"))
 	assert.equal(yaml.includes(token), false, "no secret in config.yaml")
 	assert.equal(await readFile(path.join(hermes, ".env"), "utf8"), `OPENROUTER_API_KEY=keep-me\nWEBSCRAPINGAPI_MCP_BEARER=${token}\n`)
-	assert.equal((await stat(path.join(hermes, ".env"))).mode & 0o777, 0o600)
+	if(process.platform !== "win32") assert.equal((await stat(path.join(hermes, ".env"))).mode & 0o777, 0o600)
 	// Running again replaces our entry.
 	await configureMcp(byId("hermes"), { url, token }, context)
 	assert.equal((await readFile(path.join(hermes, "config.yaml"), "utf8")).match(/webscrapingapi:/gu).length, 1)
@@ -370,7 +371,7 @@ test("OpenClaw: the token goes in its .env and openclaw mcp set gets only a refe
 	assert.deepEqual(JSON.parse(calls[0][4]), { url, transport: "streamable-http", headers: { Authorization: "Bearer ${WEBSCRAPINGAPI_MCP_BEARER}" }, requestTimeoutMs: 90000 })
 	assert.equal(calls.flat().some((arg) => arg.includes(token)), false)
 	assert.equal(await readFile(path.join(dir, ".openclaw/.env"), "utf8"), `WEBSCRAPINGAPI_MCP_BEARER=${token}\n`)
-	assert.equal((await stat(path.join(dir, ".openclaw/.env"))).mode & 0o777, 0o600)
+	if(process.platform !== "win32") assert.equal((await stat(path.join(dir, ".openclaw/.env"))).mode & 0o777, 0o600)
 	// OPENCLAW_STATE_DIR moves both the .env and the skills.
 	const state = path.join(dir, "state")
 	await configureMcp(byId("openclaw"), { url, token }, { ...context, env: { OPENCLAW_STATE_DIR: state } })
