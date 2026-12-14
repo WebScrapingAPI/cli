@@ -50,3 +50,19 @@ test("XDG_CONFIG_HOME is honoured and malformed files read as signed out", async
 	assert.equal(await readCredentials({ env, platform: "linux", home }), null)
 	assert.ok((await readFile(file, "utf8")).length)
 })
+
+test("key-only credentials round-trip and invalid saved connections cannot supply a bearer", async () => {
+	const options = { env: {}, platform: "linux", home: await mkdtemp(path.join(os.tmpdir(), "wsa-cli-cred-")) }
+	const mcpUrl = "https://mcp.webscrapingapi.com/mcp"
+	const apiKey = "sk-wsa-" + "7".repeat(48)
+	await saveCredentials({ mcpUrl, apiKey }, options)
+	assert.deepEqual(await readCredentials(options), { mcpUrl, mcpToken: null, apiKey })
+	for(const entry of [
+		{ mcpUrl: "https://mcp.example.test/mcp", apiKey },
+		{ mcpUrl: "http://example.test/mcp", mcpToken: token },
+		{ mcpUrl, mcpToken: [token] },
+	]) {
+		await writeFile(credentialsPath(options), JSON.stringify(entry))
+		assert.equal(await readCredentials(options), null)
+	}
+})

@@ -1,14 +1,25 @@
-# Errors, headers and retries
+# Errors, metering and retries
 
-| Status | Meaning | Action |
-| --- | --- | --- |
-| `401` | Missing or invalid `api_key`, or the key isn't entitled to this product | Don't retry. Check `WEBSCRAPINGAPI_API_KEY` and the plan in the dashboard. |
-| `422` | The target website failed (`error_type: "website"`): invalid body, CAPTCHA, timeout or error status | Retry with backoff only if the failure looks transient. |
-| `429` | `{"error":"max_concurrent_connections"}` (SERP and Data APIs): concurrency limit | Lower parallelism, then retry with backoff. |
-| `500`, `502`, `503` | Temporary failure (`503`: `{"error":"other_failure"}`) | Retry with exponential backoff and jitter. |
+Check both the HTTP status and the product's response fields. Never interpret a field named `error` or `status` inside the scraped target body as an API error by itself.
 
-Never retry parameter validation errors (for example `Parameter '<name>' not allowed.`); fix the request.
+## Recover the original operation first
 
-Useful response headers: `WSA-Scraped-Resolved-Url` (final URL) and `WSA-Scraped-Headers` on the Scraper and Browser APIs; `Searchdata-Call-Credit-Usage` (cost of this call; `0` on failure) and `Searchdata-Current-Credit-Usage` on the SERP and Data APIs.
+- A submission can create a paid job even over GET. Inspect error responses for a job ID before throwing. If the service accepted the job, save its ID and use the product's retrieval flow. A timeout without an ID can leave acceptance unknown. Stop and report the uncertainty.
+- Keep an `operation_id` or `WSA-Package-Operation-Id` for support if supplied. It cannot replace a `snapshot_id`. Follow any instruction from the API to avoid resubmission.
+- On a pending response (including HTTP 202 or a running status with HTTP 200), poll the same job every 10–30 seconds, honoring a longer `Retry-After`. Cap total waiting time. Save completed results promptly and check individual records for failures. A snapshot ID may also appear with completed results.
+- Only retry a request if repeating it is safe and the extra usage is acceptable. Never automatically replay an ambiguous submission, target write or browser interaction. Bound retries with a deadline, exponential backoff and jitter.
 
-For async jobs, poll every 10–30 seconds, cap the total wait, and store finished results yourself instead of re-polling old snapshot ids.
+## Classify the failure
+
+| Signal | Action |
+| --- | --- |
+| Validation error or HTTP 400 | Correct the parameters or unsupported combination. |
+| 401 or 403 | Check the product key, environment and access. A valid key may lack permission for the operation. |
+| 402 or exhausted allowance | Check the plan, balance or billing period before continuing. |
+| 422 with `error_type: "website"` | Inspect the target status and failure type. Only transient failures on safe reads are retry candidates. |
+| 429 | Reduce parallelism, especially for `max_concurrent_connections`. Honor the server's wait interval. |
+| 500, 502, 503 or 504 | Check for pending, failed or uncertain work first. Retry only transient, safe reads or retrievals. Stop on terminal job failure. |
+
+For diagnosis, record the product, status, elapsed time and a safe request identifier. `WSA-Scraped-Resolved-Url` can contain sensitive query parameters. `WSA-Scraped-Headers` and cookies can contain secrets. Avoid recording them verbatim. Where available, `Searchdata-Call-Credit-Usage` and `Searchdata-Current-Credit-Usage` report call and account usage.
+
+See [errors and headers](https://docs.webscrapingapi.com/current-api-reference/errors-and-headers).

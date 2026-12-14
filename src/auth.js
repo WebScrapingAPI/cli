@@ -81,7 +81,7 @@ async function waitForCode({ state, issuer, server }) {
  * Returns a long-lived MCP token for agent configs and, when the account has
  * one, the shared API key.
  */
-export async function browserLogin({ mcpUrl, openBrowser: open = openBrowser, log = console.error }) {
+export async function browserLogin({ mcpUrl, openBrowser: open = openBrowser, log = console.error, noBrowser = false }) {
 	const metadata = await discover(mcpUrl)
 	const server = createServer()
 	server.listen(0, "127.0.0.1")
@@ -98,8 +98,14 @@ export async function browserLogin({ mcpUrl, openBrowser: open = openBrowser, lo
 		})) authorize.searchParams.set(key, value)
 		const codePromise = waitForCode({ state, issuer: metadata.issuer, server })
 		codePromise.catch(() => {})
-		log(`Opening your browser to sign in. If it doesn't open, visit:\n${authorize.href}\n`)
-		await open(authorize.href)
+		if(noBrowser) {
+			const port = server.address().port
+			log(`If you are using SSH, first forward the callback port from your local computer with ssh -N -L 127.0.0.1:${port}:127.0.0.1:${port} user@host (replace user@host with your SSH destination).`)
+			log(`Open this link in your browser to sign in:\n${authorize.href}\n`)
+		} else {
+			log(`Opening your browser to sign in. If it doesn't open, visit:\n${authorize.href}\n`)
+			await open(authorize.href)
+		}
 		const code = await codePromise
 		const response = await fetch(metadata.token_endpoint, {
 			method: "POST",

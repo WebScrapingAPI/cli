@@ -10,11 +10,12 @@ assert.equal(DEFAULT_MCP_URL, `${issuer}/mcp`)
 const metadata = await discover(DEFAULT_MCP_URL)
 assert.equal(metadata.issuer, issuer)
 assert.equal(metadata.authorization_endpoint, consent)
+assert.equal(metadata.registration_endpoint, `${issuer}/oauth/register`)
 assert.equal(metadata.token_endpoint, `${issuer}/oauth/token`)
 assert.equal(metadata.revocation_endpoint, `${issuer}/oauth/revoke`)
 
-// Both routes are POST-only. A GET distinguishes a live endpoint from a proxy 404.
-for(const endpoint of [metadata.token_endpoint, metadata.revocation_endpoint]) {
+// A GET distinguishes a live POST-only endpoint from a proxy 404.
+for(const endpoint of [metadata.registration_endpoint, metadata.token_endpoint, metadata.revocation_endpoint]) {
 	const probe = await fetch(endpoint, { redirect: "error", signal: AbortSignal.timeout(10_000) })
 	assert.equal(probe.status, 405, `${endpoint} is unavailable`)
 	assert.equal((await probe.json()).error, "invalid_request")

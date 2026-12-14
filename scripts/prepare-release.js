@@ -46,6 +46,8 @@ if(process.argv[1] === fileURLToPath(import.meta.url)) {
 	const dir = process.env.RUNNER_TEMP
 	execFileSync("npm", ["run", "test:package", "--", dir], { stdio: "inherit" })
 	const tarball = path.join(dir, `webscrapingapi-cli-${version}.tgz`)
-	const publish = await needsPublish(version, readFileSync(tarball))
-	appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntarball=${tarball}\npublish=${publish}\n`)
+	const bytes = readFileSync(tarball)
+	const publish = await needsPublish(version, bytes)
+	const checksum = createHash("sha512").update(bytes).digest("hex")
+	appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntarball=${tarball}\npublish=${publish}\nchecksum=${checksum}\n`)
 }
