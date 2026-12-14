@@ -77,7 +77,7 @@ test("setup build signs in and adds only the build skill", async () => {
 		["login", "https://mcp.webscrapingapi.com/mcp"],
 		["skill", "claude-code", "webscrapingapi-build"], ["skill", "cursor", "webscrapingapi-build"],
 	])
-	assert.match(d.output.join("\n"), /webscrapingapi-cli env/u)
+	assert.match(d.output.join("\n"), /wsa-cli env/u)
 })
 
 test("--agent limits the agents and unknown agents are an error", async () => {

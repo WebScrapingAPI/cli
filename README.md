@@ -3,12 +3,12 @@
 Connect an AI agent to [WebScrapingAPI](https://www.webscrapingapi.com) or use the tools in your terminal. Search the web, read public pages as Markdown, retrieve structured data, ask AI assistants, automate a browser and check your credits. Requires Node.js 20 or newer.
 
 ```bash
-npx -y webscrapingapi-cli init --browser
+npx -y wsa-cli init --browser
 ```
 
 Complete sign-in in your browser and choose the agents to configure. The CLI adds `https://mcp.webscrapingapi.com/mcp` to those agents and installs the `webscrapingapi` skill where supported. Restart the selected agents to load the changes. Add `--all` to configure every detected agent.
 
-For terminal use only, run `npx -y webscrapingapi-cli login` and then `npx -y webscrapingapi-cli tools` to see which tools your account can use. See [terminal commands](#use-the-apis-from-the-terminal) for examples. Requests can use credits.
+For terminal use only, run `npx -y wsa-cli login` and then `npx -y wsa-cli tools` to see which tools your account can use. See [terminal commands](#use-the-apis-from-the-terminal) for examples. Requests can use credits.
 
 Keep credentials out of chats, shell history, logs and version control. A person must complete browser sign-in.
 
@@ -51,8 +51,8 @@ Claude, ChatGPT and other apps can use the same URL as a custom connector. See t
 Building an app that calls the APIs?
 
 ```bash
-npx -y webscrapingapi-cli setup build --browser
-npx -y webscrapingapi-cli env   # writes WEBSCRAPINGAPI_API_KEY to ./.env
+npx -y wsa-cli setup build --browser
+npx -y wsa-cli env   # writes WEBSCRAPINGAPI_API_KEY to ./.env
 ```
 
 ## Use the APIs from the terminal
@@ -60,14 +60,14 @@ npx -y webscrapingapi-cli env   # writes WEBSCRAPINGAPI_API_KEY to ./.env
 Every command runs through the MCP server with your sign-in, so it can do what your account can.
 
 ```bash
-npx -y webscrapingapi-cli search "best web scraping api" --limit 5
-npx -y webscrapingapi-cli search "coffee in Lisbon" --engine google_maps
-npx -y webscrapingapi-cli read https://example.com --render
-npx -y webscrapingapi-cli read https://example.com --extract '{"title":"h1","price":".price"}'
-npx -y webscrapingapi-cli data amazon --type product --param product_id=B07G9MNF3Q
-npx -y webscrapingapi-cli ask chatgpt "best CRM for startups"
-npx -y webscrapingapi-cli browse https://example.com --action '{"action":"click","selector":"a"}' --screenshot page.png
-npx -y webscrapingapi-cli usage
+npx -y wsa-cli search "best web scraping api" --limit 5
+npx -y wsa-cli search "coffee in Lisbon" --engine google_maps
+npx -y wsa-cli read https://example.com --render
+npx -y wsa-cli read https://example.com --extract '{"title":"h1","price":".price"}'
+npx -y wsa-cli data amazon --type product --param product_id=B07G9MNF3Q
+npx -y wsa-cli ask chatgpt "best CRM for startups"
+npx -y wsa-cli browse https://example.com --action '{"action":"click","selector":"a"}' --screenshot page.png
+npx -y wsa-cli usage
 ```
 
 | Command | What it does |
@@ -92,7 +92,7 @@ Long pages and large results are read to the end (up to `--max-chunks`, default 
 | `status` | Sign-in, credits left, detected agents, and skills that need updating |
 | `version` | Print the version (also `--version`) |
 
-Run `npx -y webscrapingapi-cli --help` for all setup and service options.
+Run `npx -y wsa-cli --help` for all setup and service options.
 
 ### Sign in over SSH
 
@@ -132,7 +132,7 @@ claude mcp login webscrapingapi
 | `could not read … Add the server by hand` | The config file has something the CLI won't rewrite safely (invalid JSON, an unusual TOML form). It left the file untouched; add the entry by hand from the [agent guide](https://docs.webscrapingapi.com/web-mcp/agents) |
 | Tools don't appear after `init` | Restart the agent (or reload its MCP servers) |
 | `AUTHENTICATION_FAILED` / 401 | Check your sign-in. Run `login` to refresh it, then `init` for agents that need to reconnect |
-| Claude Code skips MCP setup inside a session | Run `npx -y webscrapingapi-cli setup mcp --agent claude-code` in a terminal outside Claude Code. The CLI passes the credential through stdin to keep it off the command line |
+| Claude Code skips MCP setup inside a session | Run `npx -y wsa-cli setup mcp --agent claude-code` in a terminal outside Claude Code. The CLI passes the credential through stdin to keep it off the command line |
 | Windows: Claude Code or OpenClaw skipped | Their commands are `.cmd` shims the CLI won't pass a token through; it prints the command to run instead |
 
 ## Development

@@ -5,7 +5,7 @@ Tool errors come back as an error result with a `code` and a message. Retrying t
 | Code | What to do |
 | --- | --- |
 | `INVALID_INPUT` (or an argument validation error) | Fix the arguments: public HTTP(S) URL, two-letter country code, an engine from the tool's list. The message names the problem; "The API rejected the request: …" quotes the API's own reason (an unsupported `type`, a missing parameter) |
-| `AUTHENTICATION_FAILED`, HTTP 401 | Terminal. The sign-in expired or was revoked. Ask the user to reconnect: `npx -y webscrapingapi-cli init --all --browser` |
+| `AUTHENTICATION_FAILED`, HTTP 401 | Terminal. The sign-in expired or was revoked. Ask the user to reconnect: `npx -y wsa-cli init --all --browser` |
 | `ENTITLEMENT_DENIED` | Terminal. The plan doesn't include this product, engine or option. Tell the user; point them to https://app.webscrapingapi.com |
 | `QUOTA_EXCEEDED` | Terminal. The balance or allowance is used up. Tell the user; `account_usage` shows what's left |
 | `RATE_LIMITED`, HTTP 429 | Wait `retry_after_seconds` (if given), reduce parallel calls (at most four at once per connection), then retry |

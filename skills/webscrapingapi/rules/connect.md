@@ -5,12 +5,12 @@ Load this when the WebScrapingAPI tools are missing, a call returns `AUTHENTICAT
 ## Check first
 
 - If tools named `web_search`, `web_read` or `account_usage` are available, you are connected. Call `account_usage` to confirm (it is free).
-- If you can run shell commands, `npx -y webscrapingapi-cli status` shows the sign-in, credits left, the agents on this computer and skills that need updating.
+- If you can run shell commands, `npx -y wsa-cli status` shows the sign-in, credits left, the agents on this computer and skills that need updating.
 
 ## Connect (the user runs this)
 
 ```bash
-npx -y webscrapingapi-cli init --browser
+npx -y wsa-cli init --browser
 ```
 
 It opens the browser to sign in (or create a free account), adds the MCP server to the selected agents and installs this skill. A human must complete the sign-in: never create accounts, approve connections or type passwords on anyone's behalf. Suggest the command and let the user run it, or run it only if they ask you to. Then the agent must be restarted (or the MCP servers reloaded) before the tools appear.

@@ -5,7 +5,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-const name = "webscrapingapi-cli"
+const name = "wsa-cli"
 const temp = mkdtempSync(path.join(os.tmpdir(), "wsa-pack-"))
 const destination = process.argv[2] ? path.resolve(process.argv[2]) : temp
 
@@ -83,7 +83,7 @@ try {
 		assert.ok(files.includes(file), `Missing ${file}`)
 	}
 	for(const file of files) {
-		assert.match(file, /^(?:LICENSE|README\.md|package\.json|bin\/webscrapingapi-cli\.js|src\/\w+\.js|skills\/.+\.md)$/u)
+		assert.match(file, /^(?:LICENSE|README\.md|package\.json|bin\/wsa-cli\.js|src\/\w+\.js|skills\/.+\.md)$/u)
 		const text = readFileSync(path.join(root, file), "utf8")
 		assert.doesNotMatch(text, /https:\/\/mcp-[\w-]+\.webscrapingapi\.com|github:webscrapingapi\/cli|@repo\/|\bmonorepo\b/iu, file)
 		assert.doesNotMatch(text, /wsa_mcp_[a-f0-9]{64}|(?:sk-wsa-(?:test-)?|cpm_)[a-f0-9]{40,}/iu, file)
@@ -96,7 +96,7 @@ try {
 		? spawnSync("cmd.exe", ["/d", "/c", `${bin}.cmd`, "--help"], options)
 		: spawnSync(bin, ["--help"], options)
 	assert.equal(help.status, 0, help.error?.message ?? help.stderr)
-	assert.match(help.stderr, /npx -y webscrapingapi-cli init/u)
+	assert.match(help.stderr, /npx -y wsa-cli init/u)
 	assert.ok(help.stderr.includes("default https://mcp.webscrapingapi.com/mcp"))
 	console.log(`Verified ${pkg.filename} (${pkg.files.length} files, ${pkg.integrity})`)
 } finally {

@@ -1,10 +1,10 @@
 {
-  "name": "webscrapingapi-cli",
+  "name": "wsa-cli",
   "version": "0.1.0",
   "description": "Search the web, read pages, retrieve structured data, automate browsers and connect AI agents to WebScrapingAPI.",
   "license": "MIT",
   "type": "module",
-  "bin": "bin/webscrapingapi-cli.js",
+  "bin": "bin/wsa-cli.js",
   "files": [
     "bin",
     "src/*.js",

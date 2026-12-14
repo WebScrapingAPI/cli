@@ -14,9 +14,9 @@ import { installSkill, skillState } from "./skills.js"
 
 export { DEFAULT_MCP_URL }
 export const VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version
-const RUN = "npx -y webscrapingapi-cli"
+const RUN = "npx -y wsa-cli"
 
-const HELP = `webscrapingapi-cli ${VERSION}: connect your AI agents to WebScrapingAPI, and use it from the terminal
+const HELP = `wsa-cli ${VERSION}: connect your AI agents to WebScrapingAPI, and use it from the terminal
 
 Usage:
   ${RUN} init --all --browser
