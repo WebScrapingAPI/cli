@@ -24,7 +24,7 @@ function latestTag(...filters) {
 
 // If npm succeeded but creating the GitHub release failed, resume only for identical bytes.
 export async function needsPublish(version, tarball, request = fetch) {
-	const response = await request(`https://registry.npmjs.org/webscrapingapi-cli/${version}`, {
+	const response = await request(`https://registry.npmjs.org/wsa-cli/${version}`, {
 		redirect: "error", signal: AbortSignal.timeout(15_000),
 	})
 	if(response.status === 404) return true
@@ -45,7 +45,7 @@ if(process.argv[1] === fileURLToPath(import.meta.url)) {
 	writeFileSync("package.json", JSON.stringify({ ...pkg, version }, null, 2) + "\n")
 	const dir = process.env.RUNNER_TEMP
 	execFileSync("npm", ["run", "test:package", "--", dir], { stdio: "inherit" })
-	const tarball = path.join(dir, `webscrapingapi-cli-${version}.tgz`)
+	const tarball = path.join(dir, `wsa-cli-${version}.tgz`)
 	const bytes = readFileSync(tarball)
 	const publish = await needsPublish(version, bytes)
 	const checksum = createHash("sha512").update(bytes).digest("hex")

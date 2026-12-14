@@ -1,4 +1,4 @@
-# Releasing webscrapingapi-cli
+# Releasing wsa-cli
 
 ## Publish a version
 
@@ -22,22 +22,22 @@ npm run test:package -- "$PWD"
 node scripts/check-production.js
 ```
 
-Test `node bin/webscrapingapi-cli.js login --no-browser` with an existing production account and an isolated profile. Verify `status` and `tools`. Revoke the temporary token with `logout`. Never use live signups as a release check.
+Test `node bin/wsa-cli.js login --no-browser` with an existing production account and an isolated profile. Verify `status` and `tools`. Revoke the temporary token with `logout`. Never use live signups as a release check.
 
 Sign in to npm with the sole owner account. To reserve a new name before the first GitHub release, use a separate prerelease in an isolated folder. Keep the stable version available for the production PR.
 
 ```sh
 npm whoami
 reserve=$(mktemp -d)
-tar -xzf ./webscrapingapi-cli-0.1.0.tgz --strip-components=1 -C "$reserve"
+tar -xzf ./wsa-cli-0.1.0.tgz --strip-components=1 -C "$reserve"
 (
   cd "$reserve"
   npm pkg set version=0.1.0-rc.0
   npm stage publish --access public --ignore-scripts --tag next
 )
-npm owner ls webscrapingapi-cli
-npm trust github webscrapingapi-cli --repo WebScrapingAPI/cli --file release.yml --env production --allow-publish
-npm trust list webscrapingapi-cli
+npm owner ls wsa-cli
+npm trust github wsa-cli --repo WebScrapingAPI/cli --file release.yml --env production --allow-publish
+npm trust list wsa-cli
 ```
 
 Keep the prerelease unpublished. Removing the last stage before a stable release can remove the package placeholder and its trust settings, triggering a [24-hour publishing delay](https://docs.npmjs.com/policies/unpublish/). Confirm ownership and [trusted publishing](https://docs.npmjs.com/trusted-publishers/) with two-factor authentication. Merge the production PR within two days so the first automated publish validates the connection. Verify the public release before discarding the reservation.

@@ -266,7 +266,7 @@ async function configureClaude(agent, { url, token }, resolved) {
 	const add = () => resolved.run("claude", ["mcp", "add-json", "--scope", "user", SERVER_NAME, "-"], { ...resolved, input })
 	let added = await add()
 	if(added.code !== 0 && (resolved.env?.CLAUDECODE || /inside a Claude Code session/iu.test(added.stderr ?? ""))) {
-		return { status: "skipped", message: "Run `npx -y webscrapingapi-cli setup mcp --agent claude-code` in a terminal outside Claude Code." }
+		return { status: "skipped", message: "Run `npx -y wsa-cli setup mcp --agent claude-code` in a terminal outside Claude Code." }
 	}
 	if(added.code !== 0 && /already exists/iu.test(`${added.stdout ?? ""}${added.stderr ?? ""}`)) {
 		await resolved.run("claude", ["mcp", "remove", SERVER_NAME, "--scope", "user"], resolved)

@@ -3,14 +3,14 @@
 When you can run shell commands but have no WebScrapingAPI MCP tools, the CLI calls the same tools with the user's sign-in. It needs Node.js 20 or newer. Check the sign-in first:
 
 ```bash
-npx -y webscrapingapi-cli status
+npx -y wsa-cli status
 ```
 
-If it is not signed in, the user runs `npx -y webscrapingapi-cli login` (a browser sign-in only a human can complete).
+If it is not signed in, the user runs `npx -y wsa-cli login` (a browser sign-in only a human can complete).
 
 | Task | Command |
 | --- | --- |
-| Web search | `npx -y webscrapingapi-cli search "query" --limit 5 [--country us]` |
+| Web search | `npx -y wsa-cli search "query" --limit 5 [--country us]` |
 | Other engines | `... search "coffee in Lisbon" --engine google_maps` (`bing`, `duckduckgo`, `yandex`, `google_hotels`, `google_flights`, `google_trends`, `google_reverse_image`; `--param key=value`) |
 | Read a page | `... read "https://example.com" [--render] [--format html\|links] [--extract '{"title":"h1"}']` |
 | Structured data | `... data amazon --type product --param product_id=B07G9MNF3Q` (`--input '[{...}]'` for list engines) |
