@@ -22,6 +22,10 @@ export async function readText(file) {
 
 /** Atomic write: temp file in the same directory, then rename. Files holding tokens are 0600. */
 export async function writePrivateFile(target, text, { mode = 0o600 } = {}) {
+	return writeFileAtomic(target, text, { mode })
+}
+
+export async function writeFileAtomic(target, text, { mode = 0o600 } = {}) {
 	await mkdir(path.dirname(target), { recursive: true })
 	// Write through symlinks (dotfile managers), so the link survives the rename.
 	const file = await realpath(target).catch((error) => {

@@ -121,6 +121,19 @@ test("callbacks with a wrong state are ignored; a wrong or missing issuer or a d
 	}
 })
 
+test("a local login keeps test keys and drops production or malformed keys", async () => {
+	const testKey = "sk-wsa-test-" + "7".repeat(48)
+	for(const value of [testKey, "sk-wsa-" + "8".repeat(48), testKey + "x", [testKey]]) {
+		const { server, origin, mcpUrl } = await fakeServer({ tokenResponse: { access_token: accessToken, api_key: value } })
+		try {
+			const result = await browserLogin({ mcpUrl, openBrowser: approvingBrowser(origin).open, log: () => {} })
+			assert.deepEqual(result, { mcpToken: accessToken, apiKey: value === testKey ? value : null })
+		} finally {
+			server.close()
+		}
+	}
+})
+
 test("a token response without a WebScrapingAPI MCP token is rejected", async () => {
 	const { server, origin, mcpUrl } = await fakeServer({ tokenResponse: { access_token: "something-else", token_type: "Bearer" } })
 	try {
@@ -134,6 +147,26 @@ test("metadata whose issuer does not match the server is refused", async () => {
 	const { server, mcpUrl } = await fakeServer({ issuerOverride: "http://evil.invalid" })
 	try {
 		await assert.rejects(discover(mcpUrl), /issuer/u)
+	} finally {
+		server.close()
+	}
+})
+
+test("--no-browser prints the sign-in link instead of opening a browser", async () => {
+	const { server, origin, mcpUrl } = await fakeServer()
+	try {
+		const browser = approvingBrowser(origin)
+		const messages = []
+		const result = await browserLogin({
+			mcpUrl, noBrowser: true,
+			openBrowser: async () => { throw new Error("must not open a browser") },
+			// The user opens the printed link themselves.
+			log: (line) => { messages.push(line); const link = /http:\/\/dashboard\.invalid\S+/u.exec(line); if(link) browser.open(link[0]) },
+		})
+		assert.deepEqual(result, { mcpToken: accessToken, apiKey })
+		assert.equal(browser.opened.length, 1)
+		const redirect = new URL(new URL(browser.opened[0]).searchParams.get("redirect_uri"))
+		assert.ok(messages.some((line) => line.includes(`-L 127.0.0.1:${redirect.port}:127.0.0.1:${redirect.port} user@host`)))
 	} finally {
 		server.close()
 	}

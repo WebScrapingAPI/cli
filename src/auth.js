@@ -3,11 +3,10 @@ import { createHash, randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { createServer } from "node:http"
 
-import { isMcpToken } from "./credentials.js"
+import { isMcpToken, isSharedApiKey } from "./credentials.js"
 
 export const CLIENT_ID = "webscrapingapi-cli"
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
-const API_KEY = /^cpm_[a-f0-9]{48}$/u
 
 async function getJson(url) {
 	const response = await fetch(url, { headers: { Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) })
@@ -82,7 +81,7 @@ async function waitForCode({ state, issuer, server }) {
  * Returns a long-lived MCP token for agent configs and, when the account has
  * one, the shared API key.
  */
-export async function browserLogin({ mcpUrl, openBrowser: open = openBrowser, log = console.error }) {
+export async function browserLogin({ mcpUrl, openBrowser: open = openBrowser, log = console.error, noBrowser = false }) {
 	const metadata = await discover(mcpUrl)
 	const server = createServer()
 	server.listen(0, "127.0.0.1")
@@ -99,19 +98,26 @@ export async function browserLogin({ mcpUrl, openBrowser: open = openBrowser, lo
 		})) authorize.searchParams.set(key, value)
 		const codePromise = waitForCode({ state, issuer: metadata.issuer, server })
 		codePromise.catch(() => {})
-		log(`Opening your browser to sign in. If it doesn't open, visit:\n${authorize.href}\n`)
-		await open(authorize.href)
+		if(noBrowser) {
+			const port = server.address().port
+			log(`If you are using SSH, first forward the callback port from your local computer with ssh -N -L 127.0.0.1:${port}:127.0.0.1:${port} user@host (replace user@host with your SSH destination).`)
+			log(`Open this link in your browser to sign in:\n${authorize.href}\n`)
+		} else {
+			log(`Opening your browser to sign in. If it doesn't open, visit:\n${authorize.href}\n`)
+			await open(authorize.href)
+		}
 		const code = await codePromise
 		const response = await fetch(metadata.token_endpoint, {
 			method: "POST",
+			redirect: "error",
 			headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
 			body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, code_verifier: verifier, client_id: CLIENT_ID, resource: mcpUrl }),
 			signal: AbortSignal.timeout(30_000),
 		})
 		const body = await response.json().catch(() => ({}))
-		if(!response.ok) throw new Error(`Sign-in failed: ${typeof body.error_description === "string" ? body.error_description : "the token request was refused"}.`)
+		if(!response.ok) throw new Error("Sign-in failed: the token request was refused.")
 		if(!isMcpToken(body.access_token)) throw new Error("Sign-in failed: unexpected token from the server.")
-		return { mcpToken: body.access_token, apiKey: API_KEY.test(body.api_key ?? "") ? body.api_key : null }
+		return { mcpToken: body.access_token, apiKey: isSharedApiKey(body.api_key, mcpUrl) ? body.api_key : null }
 	} finally {
 		server.close()
 		server.closeAllConnections?.()
@@ -125,6 +131,7 @@ export async function revokeToken({ mcpUrl, token }) {
 		if(!metadata.revocation_endpoint) return false
 		const response = await fetch(metadata.revocation_endpoint, {
 			method: "POST",
+			redirect: "error",
 			headers: { "Content-Type": "application/x-www-form-urlencoded" },
 			body: new URLSearchParams({ token, client_id: CLIENT_ID }),
 			signal: AbortSignal.timeout(10_000),
