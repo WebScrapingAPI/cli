@@ -7,7 +7,7 @@
 3. Wait for the Node 20 and 24 checks. Merge the PR yourself. Opening a PR, closing it without merging, or pushing a branch does not publish.
 4. Check [Release CLI](https://github.com/WebScrapingAPI/cli/actions/workflows/release.yml), the npm version and the GitHub release.
 
-The release workflow verifies the author, merge actor, rerun actor and source repository. Use GitHub account ID `1799877` and repository ID `1492860901`. Production branch protection requires a PR, limits updates to `suciudan`, applies to admins and requires both Node checks. The `production` environment accepts only the `production` branch. Administrators can change repository policy. Keep npm ownership restricted to the designated owner.
+GitHub starts the workflow on the protected production branch so its deployment uses the production ref. Before publishing, the workflow looks up the exact commit’s merged PR and verifies the author, merge actor, rerun actor and source repository. Use GitHub account ID `1799877` and repository ID `1492860901`. Production branch protection requires a PR, limits updates to `suciudan`, applies to admins and requires both Node checks. The `production` environment accepts only the `production` branch. Administrators can change repository policy. Keep npm ownership restricted to the designated owner.
 
 The verification job runs without npm publishing privileges. It checks production OAuth routing, tests the packed CLI offline and supplies the artifact ID and SHA-512 digest to the release job. The release job verifies the digest, publishes that tarball to npm using OIDC with provenance and tags the merge commit. No npm access token belongs in GitHub.
 
