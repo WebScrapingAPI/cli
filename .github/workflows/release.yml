@@ -1,9 +1,8 @@
 name: Release CLI
 
 on:
-  pull_request:
+  push:
     branches: [production]
-    types: [closed]
 
 permissions: {}
 
@@ -16,17 +15,14 @@ jobs:
     # IDs pin the owner and repository across renames. Only the owner may
     # author, merge and rerun a release. A fork cannot supply release code.
     if: >-
-      github.event.pull_request.merged == true &&
       github.ref == 'refs/heads/production' &&
       github.event.repository.id == 1492860901 &&
-      github.event.pull_request.head.repo.id == 1492860901 &&
-      github.event.pull_request.user.id == 1799877 &&
-      github.event.pull_request.merged_by.id == 1799877 &&
       github.actor_id == '1799877' && github.triggering_actor == 'suciudan'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.package.outputs.version }}
       publish: ${{ steps.package.outputs.publish }}
@@ -35,13 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Require an owner-authored and owner-merged production PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-owner.js
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - name: Check production sign-in routes
@@ -93,7 +93,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MERGE: ${{ github.event.pull_request.merge_commit_sha }}
+          MERGE: ${{ github.sha }}
         run: |
           if ! gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release create "v$VERSION" --target "$MERGE" --title "v$VERSION" --generate-notes
